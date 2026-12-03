@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Self-Healing DevOps Platform</title>
+<style>
+:root{--bg:#0d1117;--side:#0a0e14;--card:#161b22;--line:#262d36;--ink:#e6edf3;--mut:#8b98a5;--ok:#3fb950;--bad:#f85149;--warn:#d29922;--run:#58a6ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;display:flex;min-height:100vh}
+nav{width:230px;background:var(--side);border-right:1px solid var(--line);padding:18px 12px;position:sticky;top:0;height:100vh;flex:none}
+nav h1{font-size:15px;margin:0 8px 18px;line-height:1.3}nav a{display:block;padding:8px 10px;border-radius:6px;color:var(--mut);text-decoration:none;margin-bottom:2px}
+nav a:hover{background:var(--card);color:var(--ink)}nav a.on{background:var(--card);color:var(--ink);box-shadow:inset 3px 0 var(--run)}
+main{flex:1;padding:24px;min-width:0;max-width:1200px}h2{margin:0 0 4px;font-size:22px}.sub{color:var(--mut);margin-bottom:18px}h3{margin:0 0 10px;font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}.cards .card{margin:0}
+.num{font-size:28px;font-weight:700}.lbl{color:var(--mut);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}.grid .card{margin:0}
+.tbl{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mut);font-weight:500;font-size:12px}
+.b{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;border:1px solid currentColor}
+.running,.up,.success,.recovered{color:var(--ok)}.failed,.down,.escalated{color:var(--bad)}.deploying,.recovering{color:var(--run)}.stopped,.created,.skipped,.unknown{color:var(--mut)}
+button,.btn{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{border-color:var(--mut)}button.p{background:#238636;border-color:#2ea043}button.d{color:var(--bad)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--run);outline-offset:2px}
+.acts{display:flex;gap:6px;flex-wrap:wrap}.bar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+input,select,textarea{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 10px;width:100%}.bar input,.bar select{width:auto}
+label{display:block;margin:12px 0 4px;color:var(--mut)}form{max-width:560px}
+pre{background:#010409;border:1px solid var(--line);border-radius:6px;padding:10px;overflow:auto;max-height:300px;font-size:12px;white-space:pre-wrap;margin:0}
+.flow{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px}.st{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:6px;padding:4px 9px;font-size:12px}
+.st.success{border-left-color:var(--ok)}.st.failed{border-left-color:var(--bad)}.st.running{border-left-color:var(--run)}
+.hb{display:flex;gap:2px;height:28px;align-items:flex-end}.hb i{flex:1;background:var(--ok);height:100%;border-radius:1px;min-width:3px}.hb i.down{background:var(--bad)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}.note{border-left:3px solid var(--warn);padding:8px 12px;background:var(--card);margin-bottom:14px;border-radius:4px}
+#toast{position:fixed;right:16px;bottom:16px;max-width:360px;padding:10px 14px;border-radius:6px;background:var(--card);border:1px solid var(--line);display:none;z-index:9}
+a{color:var(--run)}.empty{color:var(--mut);padding:18px;text-align:center}
+@media(max-width:800px){body{flex-direction:column}nav{width:100%;height:auto;position:static;display:flex;flex-wrap:wrap;gap:4px}nav h1{width:100%}nav a{margin:0}main{padding:14px}}
+</style></head><body>
+<nav aria-label="Main"><h1>Self-Healing<br>DevOps Platform</h1>
+<a href="#overview">Overview</a><a href="#projects">My Projects</a><a href="#upload">Upload Project</a><a href="#pipelines">Deployment Pipelines</a>
+<a href="#monitoring">Monitoring</a><a href="#incidents">Incidents &amp; Recovery</a><a href="#history">Deployment History</a><a href="#settings">Settings</a>
+<a href="/demo.html" style="margin-top:14px;font-size:12px">Simulated demo (not real)</a></nav>
+<main id="main" aria-live="polite"></main><div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const T=s=>s?new Date(s).toLocaleString():'-',B=s=>`<span class="b ${esc(s)}">${esc(s)}</span>`,sec=n=>n==null?'-':n>=3600?(n/3600).toFixed(1)+' h':n>=60?Math.round(n/60)+' min':Math.round(n)+' s';
+function toast(m,bad){const t=$('#toast');t.textContent=m;t.style.display='block';t.style.borderColor=bad?'var(--bad)':'var(--ok)';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',5000)}
+async function api(p,o={}){o.headers={...(o.headers||{}),'X-Admin-Token':sessionStorage.tok||''};const r=await fetch('/api/platform'+p,o);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.statusText);return d}
+async function act(id,a){if(a==='delete'&&!confirm('Delete this project, its container, images and history? This cannot be undone.'))return;
+ try{await api('/projects/'+id+(a==='delete'?'':'/'+a),{method:a==='delete'?'DELETE':'POST'});toast(a+' requested');if(a==='delete'&&location.hash.startsWith('#project'))location.hash='#projects';cur.update&&cur.update()}catch(e){toast(e.message,true)}}
+const acts=p=>`<div class="acts"><a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener">View App</a><button class="p" onclick="act('${p.id}','deploy')">Deploy</button><button onclick="act('${p.id}','restart')">Restart</button><button onclick="act('${p.id}','stop')">Stop</button><a class="btn" href="#project/${p.id}">Logs</a><button class="d" onclick="act('${p.id}','delete')">Delete</button></div>`;
+const flow=st=>`<div class="flow">${st.map(s=>`<span class="st ${s.status}" title="${esc(s.detail)}">${esc(s.name)} ${s.ms?'· '+s.ms+' ms':''}</span>`).join('')||'<span class="lbl">No stages</span>'}</div>`;
+const hb=h=>`<div class="hb">${h.map(x=>`<i class="${x.status}" title="${x.status}"></i>`).join('')}</div>`;
+let cur={},timer,F={q:'',s:'',t:''};
+const V={
+overview:{h:()=>`<h2>Overview</h2><div class="sub">All applications, managed independently.</div><div class="cards" id="k"></div><div class="grid" id="g"></div>`,
+ u:async()=>{const o=await api('/overview');$('#k').innerHTML=[['Total Projects',o.total],['Running',o.running],['Healthy',o.healthy],['Failed',o.failed],['Total Deployments',o.deployments],['Active Incidents',o.incidents]].map(x=>`<div class="card"><div class="num">${x[1]}</div><div class="lbl">${x[0]}</div></div>`).join('');
+ $('#g').innerHTML=o.projects.map(p=>`<div class="card"><h3><a href="#project/${p.id}">${esc(p.name)}</a> ${B(p.status)}</h3><div class="lbl">${p.type} · port ${p.host_port} · v${p.version} · health ${B(p.health)}</div><p>${esc(p.description)}</p>${acts(p)}</div>`).join('')||'<div class="empty">No projects yet. <a href="#upload">Upload your first project</a>.</div>'}},
+projects:{h:()=>`<h2>My Projects</h2><div class="sub">Search, filter and manage every uploaded application.</div><div class="bar"><input id="fq" placeholder="Search projects" value="${esc(F.q)}" oninput="F.q=this.value;cur.update()"><select id="fs" onchange="F.s=this.value;cur.update()"><option value="">All statuses</option>${['running','stopped','failed','deploying','recovering','created'].map(s=>`<option ${F.s==s?'selected':''}>${s}</option>`).join('')}</select><select onchange="F.t=this.value;cur.update()"><option value="">All types</option>${['static','node','docker'].map(s=>`<option ${F.t==s?'selected':''}>${s}</option>`).join('')}</select><a class="btn p" href="#upload">Upload project</a></div><div class="card tbl"><table><thead><tr><th>Name</th><th>Type</th><th>Container</th><th>Version</th><th>Port</th><th>URL</th><th>Last deployment</th><th>Health</th><th>Actions</th></tr></thead><tbody id="tb"></tbody></table></div>`,
+ u:async()=>{const l=(await api('/projects')).filter(p=>(!F.q||(p.name+p.description).toLowerCase().includes(F.q.toLowerCase()))&&(!F.s||p.status==F.s)&&(!F.t||p.type==F.t));
+ $('#tb').innerHTML=l.map(p=>`<tr><td><a href="#project/${p.id}">${esc(p.name)}</a></td><td>${p.type}</td><td>${B(p.status)}</td><td>${p.version?'v'+p.version:'-'}</td><td>${p.host_port}</td><td><a href="${p.url}" target="_blank" rel="noopener">${p.url}</a></td><td>${p.last_deployment?B(p.last_deployment.status)+' '+T(p.last_deployment.finished):'never'}</td><td>${B(p.health)}</td><td>${acts(p)}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">No matching projects.</td></tr>'}},
+upload:{h:()=>`<h2>Upload Project</h2><div class="sub">Supported: static HTML/CSS/JS sites, Node.js apps and custom Dockerfile apps. Unsupported projects are rejected with a reason.</div>
+<form class="card" onsubmit="up(event)"><label for="n">Project name</label><input id="n" name="name" required minlength="2" maxlength="40"><label for="d">Description</label><input id="d" name="description" maxlength="500">
+<label for="t">Project type</label><select id="t" name="type" onchange="$('#pw').style.display=this.value=='static'?'none':'block'"><option value="static">Static website (HTML, CSS, JS)</option><option value="node">Node.js application</option><option value="docker">Custom Dockerfile application</option></select>
+<div id="pw" style="display:none"><label for="p">Application port (the port your app listens on)</label><input id="p" name="port" type="number" min="1" max="65535" placeholder="3000"></div>
+<label for="z">ZIP file (max 50 MB)</label><input id="z" name="zip" type="file" accept=".zip" required><label for="df">Dockerfile (optional, overrides any Dockerfile in the ZIP)</label><textarea id="df" name="dockerfile" rows="5" placeholder="Leave empty to auto-generate for static and Node.js projects"></textarea>
+<p><button class="p" id="ub">Upload project</button></p></form>`,u:null},
+pipelines:{h:()=>`<h2>Deployment Pipelines</h2><div class="sub">Stage-by-stage progress of the most recent real deployments.</div><div id="l"></div>`,
+ u:async()=>{const d=await api('/deployments?limit=8');$('#l').innerHTML=d.map(x=>`<div class="card"><h3>${esc(x.project_name)} v${x.version} ${B(x.status)}</h3><div class="lbl">${esc(x.trigger_by)} · ${T(x.started)}</div>${flow(x.stages)}</div>`).join('')||'<div class="empty">No deployments yet. Deploy a project from My Projects.</div>'}},
+monitoring:{h:()=>`<h2>Monitoring</h2><div class="sub">Live health of every container, checked every 5 seconds.</div><div class="grid" id="m"></div>`,
+ u:async()=>{$('#m').innerHTML=(await api('/monitoring')).map(p=>`<div class="card"><h3><a href="#project/${p.id}">${esc(p.name)}</a> ${B(p.health)}</h3><div class="lbl">container ${B(p.status)} · port ${p.host_port}</div><p>${hb(p.history)}</p><button class="d" onclick="act('${p.id}','kill')">Kill container (real failure test)</button></div>`).join('')||'<div class="empty">No projects to monitor.</div>'}},
+incidents:{h:()=>`<h2>Incidents &amp; Recovery</h2><div class="sub">Every detected failure and each recovery attempt.</div><div id="i"></div>`,
+ u:async()=>{$('#i').innerHTML=(await api('/incidents')).map(i=>`<div class="card"><h3>${esc(i.project_name)}: ${esc(i.type)} ${B(i.status)}</h3><div class="lbl">Detected ${T(i.detected)} · recovery time ${sec(i.mttr_s)}</div><div class="tbl"><table><tbody>${i.attempts.map(a=>`<tr><td>Attempt ${a.attempt}</td><td>${esc(a.action)}</td><td>${esc(a.result)}</td><td>${sec(a.duration_s)}</td></tr>`).join('')}</tbody></table></div></div>`).join('')||'<div class="empty">No incidents recorded. Use "Kill container" on the Monitoring page to test recovery.</div>'}},
+history:{h:()=>`<h2>Deployment History</h2><div class="sub">All deployments across projects. Select a row to read its build log.</div><div class="card tbl"><table><thead><tr><th>Project</th><th>Version</th><th>Status</th><th>Trigger</th><th>Started</th><th>Finished</th></tr></thead><tbody id="hb"></tbody></table></div><pre id="bl" hidden></pre>`,
+ u:async()=>{$('#hb').innerHTML=(await api('/deployments?limit=100')).map(x=>`<tr style="cursor:pointer" onclick="blog(${x.id})"><td>${esc(x.project_name)}</td><td>v${x.version}</td><td>${B(x.status)}</td><td>${esc(x.trigger_by)}</td><td>${T(x.started)}</td><td>${T(x.finished)}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No deployments yet.</td></tr>'}},
+settings:{h:()=>`<h2>Settings</h2><div class="sub">Deploy, stop, delete and upload actions need the admin token printed in the server console (or your ADMIN_TOKEN).</div><div class="card" style="max-width:520px"><label for="tk">Admin token</label><input id="tk" type="password" value="${esc(sessionStorage.tok||'')}" autocomplete="off"><p><button class="p" onclick="sessionStorage.tok=$('#tk').value;toast('Token saved for this browser session')">Save token</button></p></div><div class="card" id="ds"></div>`,
+ u:async()=>{const d=await api('/docker');$('#ds').innerHTML=`<h3>Docker</h3>${B(d.available?'running':'failed')} ${esc(d.message)} ${d.version?'(engine '+esc(d.version)+')':''}`}},
+};
+async function blog(id){const b=await api('/deployments/'+id);const e=$('#bl');e.hidden=false;e.textContent=(b.log||'(empty)')+(b.error_log?'\n--- ERROR LOG ---\n'+b.error_log:'');e.scrollIntoView()}
+async function up(ev){ev.preventDefault();const b=$('#ub');b.disabled=true;b.textContent='Uploading…';
+ try{const p=await api('/projects',{method:'POST',body:new FormData(ev.target)});toast(`Uploaded. Assigned port ${p.host_port}. Select Deploy to run it.`);location.hash='#projects'}catch(e){toast(e.message,true);b.disabled=false;b.textContent='Upload project'}}
+const prj={h:()=>`<div id="pd"></div>`,u:async()=>{const id=location.hash.split('/')[1];let p;try{p=await api('/projects/'+id)}catch(e){$('#pd').innerHTML=`<div class="note">${esc(e.message)}</div>`;return}
+ const s=await api(`/projects/${id}/stats`).catch(()=>({})),lg=await api(`/projects/${id}/logs`).catch(()=>({logs:''})),open=$('#pd details[open]');
+ $('#pd').innerHTML=`<h2>${esc(p.name)} ${B(p.status)}</h2><div class="sub">${esc(p.description)||'No description'}</div>${acts(p)}<br>
+ <div class="cards"><div class="card"><div class="num">${B(p.health)}</div><div class="lbl">Health</div></div><div class="card"><div class="num">${p.uptime_pct??'-'}%</div><div class="lbl">Check success rate</div></div><div class="card"><div class="num">${sec(s.uptime_s)}</div><div class="lbl">Container uptime</div></div><div class="card"><div class="num">${esc(s.cpu||'-')}</div><div class="lbl">CPU</div></div><div class="card"><div class="num" style="font-size:16px">${esc(s.memory||'-')}</div><div class="lbl">Memory (limit 256 MiB)</div></div><div class="card"><div class="num">${sec(p.mttr)}</div><div class="lbl">Mean time to recovery</div></div></div>
+ <div class="two"><div class="card"><h3>Application</h3><div class="lbl">ID ${p.id} · type ${p.type} · app port ${p.app_port} → host ${p.host_port}<br>Container ${esc(p.container)} (${esc(s.state||'unknown')}) · image ${esc(p.current_image||'none')} · previous ${esc(p.previous_image||'none')}<br>Running version ${p.version?'v'+p.version:'none'} · created ${T(p.created)}</div><p>${hb(p.health_history)}</p><button class="d" onclick="act('${p.id}','kill')">Kill container (real failure test)</button></div>
+ <div class="card"><h3>Incidents and recovery attempts</h3>${p.incidents.map(i=>`<p>${B(i.status)} ${esc(i.type)} · ${T(i.detected)} · MTTR ${sec(i.mttr_s)}<br>${i.attempts.map(a=>`<span class="lbl">#${a.attempt} ${esc(a.action)}: ${esc(a.result)} (${sec(a.duration_s)})</span>`).join('<br>')}</p>`).join('')||'<div class="empty">No incidents.</div>'}</div></div>
+ <div class="card tbl"><h3>Deployment history</h3><table><thead><tr><th>Version</th><th>Status</th><th>Trigger</th><th>Started</th><th>Build log</th></tr></thead><tbody>${p.deployments.map(x=>`<tr><td>v${x.version}</td><td>${B(x.status)}</td><td>${esc(x.trigger_by)}</td><td>${T(x.started)}</td><td><button onclick="blog(${x.id})">View</button></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Not deployed yet.</td></tr>'}</tbody></table></div>
+ <pre id="bl" hidden></pre><div class="card"><h3>Container logs (live)</h3><pre>${esc(lg.logs)||'(no output)'}</pre></div>`}};
+async function route(){clearInterval(timer);const h=location.hash.slice(1)||'overview',n=h.split('/')[0];cur=n==='project'?prj:(V[n]||V.overview);
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+(n==='project'?'projects':n)));
+ $('#main').innerHTML=cur.h();const run=async()=>{try{cur.u&&await cur.u()}catch(e){const m=$('#main');if(!m.querySelector('.note'))m.insertAdjacentHTML('afterbegin',`<div class="note">${esc(e.message)}</div>`)}};cur.update=run;await run();
+ if(cur.u&&n!=='history')timer=setInterval(run,4000)}
+addEventListener('hashchange',route);route();
+</script></body></html>
